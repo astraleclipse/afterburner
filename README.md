@@ -1,11 +1,12 @@
 # 🔥 AfterBurner
 
-An After Burner–style arcade jet game with a synthwave aesthetic — shipped as **two standalone, zero-dependency HTML files**. Open one in a browser and fly.
+An After Burner–style arcade jet game with a synthwave aesthetic — shipped as **three standalone, zero-dependency HTML files**. Open one in a browser and fly.
 
 | File | View |
 |---|---|
 | `afterburner.html` | **2D side-scroller** — classic horizontal arcade action |
 | `afterburner3d.html` | **3D chase-cam** — pseudo-3D projection, fly over a neon grid |
+| `afterburner-arcade.html` | **Arcade Classic** — faithful 1987 After Burner remake, third-person rail shooter |
 
 No build step, no server, no assets. Each file is completely self-contained (canvas rendering + WebAudio synth SFX). Just download and open.
 
@@ -50,13 +51,32 @@ Press **O** in-game to open the options screen:
 
 Options and your high score are saved in your browser (`localStorage`) — per game version.
 
+## 🚀 Arcade Classic (`afterburner-arcade.html`)
+
+A faithful remake of Sega's 1987 **After Burner** — third-person rail shooter with the full Super Scaler feel, rebuilt in one HTML file:
+
+- **Carrier takeoff** over a checkered ocean, then a **canyon run** — stages alternate, with a **tanker formation** resupply every 2 stages (fly into it to reload missiles +50)
+- **Green lock-on reticle** in front of the jet; lock-beep + red/green target diamond when an enemy is in the zone
+- Enemy squadrons flying at/across the screen, plus **missiles from behind** — watch for the flashing `!! WARNING !!` HUD
+- Barrel rolls to dodge: **double-tap ←/→** or **Q/E**
+- Procedural 1980s synth-rock BGM + engine roar that follows your throttle
+
+| Key | Action |
+|---|---|
+| **WASD / Arrows** | Pitch & bank (horizon rolls with you) |
+| **double-tap ←/→ or Q/E** | 360° barrel roll |
+| **SPACE** | Vulcan autocannon (unlimited) |
+| **SHIFT / ENTER** | Heat-seeking missile (50 to start) |
+| **any key** | Start / retry |
+
 ## 🕹️ Running the game
 
 Just open the file:
 
 ```text
-afterburner.html    ← 2D side-scroller
-afterburner3d.html  ← 3D chase-cam version
+afterburner.html        ← 2D side-scroller
+afterburner3d.html      ← 3D chase-cam version
+afterburner-arcade.html ← 1987 arcade classic remake
 ```
 
 Or serve the folder and visit it:
@@ -70,6 +90,6 @@ python -m http.server
 - Vanilla HTML + Canvas 2D — no libraries
 - Procedural synthwave visuals (gradient sky, scrolling grid, glow)
 - Procedural audio via WebAudio oscillators — including a synthwave BGM step-sequencer (no sound files)
-- ~800 lines per version, single file each
+- ~800–1000 lines per version, single file each
 
 Have fun. Push your high score. 🚀
