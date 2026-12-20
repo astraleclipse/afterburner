@@ -15,6 +15,8 @@ No build step, no server, no assets. Each file is completely self-contained (can
 |---|---|
 | **WASD / Arrows** | Fly |
 | **SPACE** | Fire |
+| **E** | Homing missile volley |
+| **Q** | Barrel roll — dodge maneuver |
 | **SHIFT** | Afterburner boost |
 | **P** | Pause |
 | **M** | Mute |
@@ -67,7 +69,7 @@ python -m http.server
 
 - Vanilla HTML + Canvas 2D — no libraries
 - Procedural synthwave visuals (gradient sky, scrolling grid, glow)
-- Procedural audio via WebAudio oscillators (no sound files)
+- Procedural audio via WebAudio oscillators — including a synthwave BGM step-sequencer (no sound files)
 - ~800 lines per version, single file each
 
 Have fun. Push your high score. 🚀
