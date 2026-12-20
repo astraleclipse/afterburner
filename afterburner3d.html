@@ -340,7 +340,7 @@ function update(dt){
   if(!boss&&elapsed>nextBoss){spawnBoss();nextBoss+=50;}
   let ax=(keys.right||0)-(keys.left||0),ay=(keys.up||0)-(keys.down||0);
   if(OPT.inv)ay=-ay;
-  if(ptr){ax=clamp((ptr.x-P.x)*.02,-1,1);ay=clamp((ptr.y-P.y)*.02,-1,1);}
+  if(ptr){ax=clamp((ptr.x-P.x)*.02,-1,1);ay=clamp((ptr.y-P.y)*.02,-1,1);if(OPT.inv)ay=-ay;}
   P.vx+=ax*2600*dt;P.vy+=ay*2600*dt;
   P.vx-=P.vx*5.5*dt;P.vy-=P.vy*5.5*dt;
   P.vx=clamp(P.vx,-640,640);P.vy=clamp(P.vy,-640,640);
