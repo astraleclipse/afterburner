@@ -24,7 +24,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v,R=Math.random,TAU=Math.PI*2;
 
 // ---------- input ----------
 const keys={};
-const MAP={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'fire',ShiftLeft:'boost',ShiftRight:'boost'};
+const MAP={KeyW:'up',ArrowUp:'up',KeyS:'down',ArrowDown:'down',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'fire',ShiftLeft:'boost',ShiftRight:'boost',KeyQ:'roll'};
 addEventListener('keydown',e=>{
   keys[MAP[e.code]||e.code]=1;
   if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
@@ -45,6 +45,7 @@ addEventListener('keydown',e=>{
   }
   if(e.code==='KeyO'){optScreen=true;optSel=0;beep(620,.06,'square',.08);}
   else if(e.code==='KeyE'&&state==='play'&&!paused)missileVolley();
+  else if(e.code==='KeyQ'&&state==='play'&&!paused)barrelRoll();
   else if(e.code==='Escape'&&paused){toMenu();}
   else if(e.code==='Enter'&&state!=='play')start();
   else if(e.code==='KeyP')paused=!paused;
@@ -94,8 +95,60 @@ const sfx={
   boom:()=>{beep(90,.5,'sawtooth',.22,-70);beep(45,.6,'triangle',.2,-25)},
   pickup:()=>{beep(660,.09,'square',.1);setTimeout(()=>beep(990,.12,'square',.1),70)},
   powerup:()=>{[440,660,880,1320].forEach((f,i)=>setTimeout(()=>beep(f,.14,'square',.09),i*70))},
-  hurt:()=>{beep(300,.35,'sawtooth',.2,-260)}
+  hurt:()=>{beep(300,.35,'sawtooth',.2,-260)},
+  roll:()=>{beep(320,.22,'sawtooth',.06,660);beep(160,.3,'triangle',.05,340)}
 };
+
+/* ---------- synthwave BGM (procedural step sequencer) ---------- */
+// 100 BPM, Am–F–C–G (i–VI–III–VII), 16th-note grid: bass, arp, kick/hat/snare
+const BPM=100,STEP=60/BPM/4;
+const CHORDS=[[55,220,261.63,329.63],[43.65,174.61,220,261.63],[65.41,261.63,329.63,392],[49,196,246.94,293.66]];
+let musAC=null,musTimer=null,musNext=0,musStep=0,musNoiseBuf=null;
+function musTone(f,t,dur,type,vol,fc){
+  const o=musAC.createOscillator(),g=musAC.createGain(),fl=musAC.createBiquadFilter();
+  fl.type='lowpass';fl.frequency.value=fc;
+  o.type=type;o.frequency.setValueAtTime(f,t);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(fl);fl.connect(g);g.connect(musAC.destination);o.start(t);o.stop(t+dur+.05);
+}
+function musNoise(t,dur,vol,ftype,ffreq){
+  if(!musNoiseBuf){musNoiseBuf=musAC.createBuffer(1,Math.floor(musAC.sampleRate*.25),musAC.sampleRate);
+    const d=musNoiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  const src=musAC.createBufferSource(),g=musAC.createGain(),fl=musAC.createBiquadFilter();
+  src.buffer=musNoiseBuf;fl.type=ftype;fl.frequency.value=ffreq;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  src.connect(fl);fl.connect(g);g.connect(musAC.destination);src.start(t);src.stop(t+dur);
+}
+function musKick(t){
+  const o=musAC.createOscillator(),g=musAC.createGain();
+  o.type='sine';o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(44,t+.11);
+  g.gain.setValueAtTime(.4,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);
+  o.connect(g);g.connect(musAC.destination);o.start(t);o.stop(t+.2);
+}
+function musPlayStep(i,t){
+  const ch=CHORDS[(i>>4)&3],s=i&15;
+  if(s%4===0)musKick(t);
+  if(s%4===2)musNoise(t,.04,.045,'highpass',6500);
+  if(s===4||s===12)musNoise(t,.13,.11,'bandpass',1900);
+  if(s%2===0)musTone(s%8===0?ch[0]*2:ch[0],t,.15,'sawtooth',.1,640);
+  const arp=[ch[1],ch[2],ch[3],ch[2]][s&3];
+  musTone((s&7)>=4?arp*2:arp,t,.11,'square',.032,2600);
+}
+function musTick(){
+  if(!musAC)return;
+  while(musNext<musAC.currentTime+.3){
+    if(!muted)musPlayStep(musStep,musNext);
+    musNext+=STEP;musStep=(musStep+1)&63;
+  }
+}
+function startMusic(){
+  if(musTimer)return;
+  try{musAC=musAC||AC||new(window.AudioContext||window.webkitAudioContext)();
+    if(musAC.state==='suspended')musAC.resume();
+    musNext=musAC.currentTime+.12;musStep=0;
+    musTimer=setInterval(musTick,90);
+  }catch(e){}
+}
 
 // ---------- state ----------
 let state='title',paused=false,overSel=0;
@@ -103,15 +156,16 @@ const cam={x:0,y:170};
 let elapsed=0,score=0,hi=+(localStorage.getItem('ab3d_hi')||0);
 let shake=0,scroll=0,spawnT=0,wave=1,waveMsg='',waveT=0,nextBoss=40;
 let bullets=[],ebullets=[],foes=[],pickups=[],parts=[],missiles=[],boss=null;
-const P={x:0,y:80,vx:0,vy:0,power:1,charge:0,lives:D().lives,boost:1,inv:0,fireT:0,mT:0,mCd:0,tilt:0,boosting:false};
+const P={x:0,y:80,vx:0,vy:0,power:1,charge:0,lives:D().lives,boost:1,inv:0,fireT:0,mT:0,mCd:0,tilt:0,boosting:false,roll:0,rollCd:0};
+const ROLL_DUR=.55,ROLL_CD=1.65;
 const PW=['SINGLE CANNON','TWIN CANNON','TRI-SPREAD','QUAD BARRAGE','OMEGA VULCAN'];
 function start(){
   state='play';paused=false;
   elapsed=0;score=0;shake=0;scroll=0;spawnT=1;wave=1;waveMsg='';waveT=0;nextBoss=40;
   bullets=[];ebullets=[];foes=[];pickups=[];parts=[];missiles=[];boss=null;
-  Object.assign(P,{x:0,y:80,vx:0,vy:0,power:1,charge:0,lives:D().lives,boost:1,inv:2,fireT:0,mT:0,mCd:0,tilt:0,boosting:false});
+  Object.assign(P,{x:0,y:80,vx:0,vy:0,power:1,charge:0,lives:D().lives,boost:1,inv:2,fireT:0,mT:0,mCd:0,tilt:0,boosting:false,roll:0,rollCd:0});
   cam.x=0;cam.y=170+P.y*.35;
-  sfx.powerup();
+  sfx.powerup();startMusic();
 }
 function continueGame(){state='play';paused=false;P.lives=1;P.inv=2;P.charge=0;}
 function toMenu(){state='title';paused=false;overSel=0;bullets=[];ebullets=[];foes=[];pickups=[];parts=[];missiles=[];boss=null;}
@@ -222,6 +276,11 @@ function missileVolley(){
   if(P.mCd>0)return;
   P.mCd=4;launchMissiles();beep(880,.12,'square',.09,-260);
 }
+function barrelRoll(){
+  if(P.roll>0||P.rollCd>0)return;
+  P.roll=ROLL_DUR;P.rollCd=ROLL_CD;
+  addScore(15);sfx.roll();
+}
 function damageFoe(j,dmg){
   const f=foes[j];f.hp-=dmg;sfx.hit();
   if(f.hp<=0){
@@ -238,6 +297,11 @@ function foeShoot(f){
 }
 function hurtPlayer(){
   if(P.inv>0)return;
+  if(P.roll>0){ // barrel roll dodge — no damage, small reward
+    addScore(30);beep(980,.09,'square',.06,300);
+    boomAt(P.x,P.y,0,10,'#7ef2ff');
+    return;
+  }
   P.lives--;P.inv=2.2;P.power=Math.max(1,P.power-1);P.charge=0;
   shake=22;sfx.hurt();boomAt(P.x,P.y,0,26,'#7fb4ff');
   if(P.lives<0){state='over';overSel=0;hi=Math.max(hi,Math.floor(score));localStorage.setItem('ab3d_hi',hi);}
@@ -347,6 +411,8 @@ function update(dt){
   P.x=clamp(P.x+P.vx*dt,-760,760);P.y=clamp(P.y+P.vy*dt,20,430);
   P.tilt+=((P.vx/640)*.55-P.tilt)*Math.min(1,8*dt);
   if(P.inv>0)P.inv-=dt;
+  if(P.roll>0)P.roll-=dt;
+  if(P.rollCd>0)P.rollCd-=dt;
   P.boosting=!!keys.boost&&P.boost>0;
   P.boost=clamp(P.boost+(P.boosting?-dt*.34:dt*.16),0,1);
   if(P.power<5){
@@ -442,6 +508,7 @@ function drawJet(){
   const p=proj(P.x,P.y,0);
   if(P.inv>0&&Math.floor(P.inv*12)%2===0)return;
   cx.save();cx.translate(p.x,p.y);cx.rotate(P.tilt);cx.scale(1.3,1.3);
+  if(P.roll>0){let rs=Math.cos((1-P.roll/ROLL_DUR)*TAU);if(Math.abs(rs)<.22)rs=rs<0?-.22:.22;cx.scale(rs,1);}
   cx.globalCompositeOperation='lighter';
   glow(0,14,P.boosting?48:30,'rgba(80,200,255,.85)');
   glow(0,14,P.boosting?22:13,'rgba(255,255,255,.9)');
@@ -495,6 +562,11 @@ function drawHUD(){
   text(mfrac>=1?'E — HOMING MISSILE':'MISSILE '+Math.ceil(P.mCd)+'s',W-24,84,12,mfrac>=1?'#7ef2ff':'rgba(255,255,255,.4)','right');
   cx.fillStyle='rgba(255,255,255,.12)';cx.fillRect(W-144,90,120,6);
   cx.fillStyle=mfrac>=1?'#7ef2ff':'rgba(126,242,255,.5)';cx.fillRect(W-144,90,120*mfrac,6);
+  // barrel roll readiness (Q)
+  const rfrac=1-clamp(P.rollCd/ROLL_CD,0,1);
+  text(rfrac>=1?'Q — BARREL ROLL':'ROLL '+Math.ceil(P.rollCd)+'s',W-24,118,12,rfrac>=1?'#7ef2ff':'rgba(255,255,255,.4)','right');
+  cx.fillStyle='rgba(255,255,255,.12)';cx.fillRect(W-144,124,120,6);
+  cx.fillStyle=rfrac>=1?'#7ef2ff':'rgba(126,242,255,.5)';cx.fillRect(W-144,124,120*rfrac,6);
   // boost
   cx.fillStyle='rgba(255,255,255,.12)';cx.fillRect(W-184,H-40,160,12);
   cx.fillStyle=P.boosting?'#ffb347':'rgba(255,179,71,.6)';cx.fillRect(W-184,H-40,160*P.boost,12);
@@ -519,7 +591,7 @@ function drawTitle(){
   text('A F T E R B U R N E R',W/2,205,60,'#ffd166');
   text('I R O N   S K I E S  ·  3 D',W/2,250,20,'#9fe8ff');
   text('PRESS ENTER OR TAP TO LAUNCH',W/2,420,24,Math.floor(performance.now()/500)%2?'#fff':'rgba(255,255,255,.4)');
-  text('WASD / ARROWS — FLY   ·   SPACE — GUNS   ·   E — MISSILES   ·   SHIFT — AFTERBURNER   ·   O — OPTIONS',W/2,470,15,'rgba(255,255,255,.7)');
+  text('WASD / ARROWS — FLY   ·   SPACE — GUNS   ·   E — MISSILES   ·   Q — BARREL ROLL   ·   SHIFT — AFTERBURNER',W/2,470,15,'rgba(255,255,255,.7)');
   text('SURVIVE TO CHARGE YOUR JET THROUGH 5 POWER LEVELS',W/2,500,15,'rgba(255,255,255,.5)');
   text('DIFFICULTY: '+D().name+'   ·   INVERT: '+(OPT.inv?'ON':'OFF')+'   ·   PRESS O TO CHANGE',W/2,532,14,'rgba(255,255,255,.55)');
   text('HI-SCORE '+String(hi).padStart(7,'0'),W/2,572,18,'#ffd166');
