@@ -152,7 +152,7 @@ let stage=1,stageT=0,waveT=0,takeoff=0,shake=0,flash=0,banner='',bannerT=0,deadT
 let dist=0;                       // total forward distance (scroll phase)
 let enemies=[],bullets=[],missiles=[],emiss=[],parts=[],clouds=[],rocks=[],spawns=[];
 let tanker=null,warnT=0;
-const P={x:0,y:0,vx:0,vy:0,bank:0,roll:0,rollCd:0,ab:0,abT:0,inv:0,lives:3,ammo:50,fireCd:0};
+const P={x:0,y:0,vx:0,vy:0,bank:0,sv:0,roll:0,rollCd:0,ab:0,abT:0,inv:0,lives:3,ammo:50,fireCd:0};
 let camX=0,camY=0,roll=0;
 const STAGE_NAMES={1:'SEA LAUNCH',2:'CANYON RUN',3:'OCEAN PATROL',4:'CANYON RUN',5:'FINAL RUN'};
 function stageKind(){return stage%2===1?'sea':'canyon'}
@@ -301,7 +301,7 @@ function drawCarrierDeck(){
 function drawPlayerJet(){
   const lean=P.bank*.55+Math.sin(performance.now()/900)*.02;
   const rollSq=P.roll>0?Math.cos(P.roll*TAU):1;      // squeeze through the 360 roll
-  const px=W/2+P.bank*46, py=H-168+P.vy*4;
+  const px=W/2+P.bank*46, py=H-168+P.sv*70;
   cx.save();
   cx.translate(px,py);
   cx.rotate(lean*.5);
@@ -394,7 +394,7 @@ function resetRun(){
   enemies=[];bullets=[];missiles=[];emiss=[];parts=[];spawns=[];tanker=null;
   clouds=[];for(let i=0;i<9;i++)clouds.push({x:(R()-.5)*5200,y:-60-R()*260,z:600+R()*3800,a:.5+R()*.5});
   rocks=[];seedTrack();
-  Object.assign(P,{x:0,y:0,vx:0,vy:0,bank:0,roll:0,rollCd:0,ab:0,abT:0,inv:1.5,lives:3,ammo:50,fireCd:0});
+  Object.assign(P,{x:0,y:0,vx:0,vy:0,bank:0,sv:0,roll:0,rollCd:0,ab:0,abT:0,inv:1.5,lives:3,ammo:50,fireCd:0});
 }
 function seedTrack(){
   rocks=[];
@@ -472,6 +472,7 @@ function update(dt){
   P.x=clamp(P.x+P.vx*dt,-620,620);
   P.y=clamp(P.y+P.vy*dt,-320,140);
   P.bank+= (clamp(P.vx/420,-1,1)-P.bank)*Math.min(1,dt*7);
+  P.sv += (clamp(P.vy/300,-1,1)-P.sv)*Math.min(1,dt*6);   // smoothed stick offset for the sprite
   if(P.roll>0){P.roll=Math.max(0,P.roll-dt/.55);if(P.roll===0)P.rollCd=1.65;}
   else if(P.rollCd>0)P.rollCd=Math.max(0,P.rollCd-dt);
   if(P.inv>0)P.inv-=dt;
@@ -517,7 +518,7 @@ function update(dt){
     // (compensate for the rolled-horizon rotation applied to the world)
     const p=proj(e.x,e.y,e.z),ra=roll*.55,ca=Math.cos(ra),sa=Math.sin(ra);
     const rx=W/2+(p.sx-W/2)*ca-(p.sy-H*.58)*sa,ry=H*.58+(p.sx-W/2)*sa+(p.sy-H*.58)*ca;
-    const inReticle=e.z>180&&e.z<2400&&Math.abs(rx-W/2)<150&&Math.abs(ry-(H-168))<130;
+    const inReticle=e.z>180&&e.z<2400&&Math.abs(rx-(W/2+P.bank*46))<150&&Math.abs(ry-(H-168+P.sv*70))<130;
     if(inReticle&&!e.locked){e.locked=true;sfx.lock();}
     else if(!inReticle&&e.locked)e.locked=false;
     // launcher fires a homing missile at the player from ahead/side
@@ -648,13 +649,13 @@ function drawHUD(){
     cx.fillStyle='#39ff6a';cx.fillRect(W-186,H-48,156*ready,22);
     text('BARREL ROLL',W-108,H-31,15,'#04121f','center');
   }else text('Q · ROLL READY',W-26,H-31,15,'#39ff6a','right');
-  // lock-on reticle in front of the jet
-  const ry=H-168;
+  // lock-on reticle tracks the jet's on-screen anchor so crosshair and jet stay aligned
+  const ax=W/2+P.bank*46, ay=H-168+P.sv*70;
   cx.strokeStyle='rgba(57,255,106,.55)';cx.lineWidth=2;
-  cx.beginPath();cx.arc(W/2,ry-130,54,0,TAU);cx.stroke();
+  cx.beginPath();cx.arc(ax,ay,54,0,TAU);cx.stroke();
   cx.beginPath();
   for(const[a,b]of[[-1,-1],[1,-1],[1,1],[-1,1]]){
-    cx.moveTo(W/2+a*54,ry-130+b*40);cx.lineTo(W/2+a*54,ry-130+b*54);cx.lineTo(W/2+a*40,ry-130+b*54);
+    cx.moveTo(ax+a*54,ay+b*40);cx.lineTo(ax+a*54,ay+b*54);cx.lineTo(ax+a*40,ay+b*54);
   }
   cx.stroke();
   // WARNING when an enemy missile is chasing
